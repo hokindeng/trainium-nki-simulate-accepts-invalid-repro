@@ -1,0 +1,30 @@
+==============================================================================
+programs nki.simulate accepts and the compiler rejects
+versions: {"python": "3.12.3", "numpy": "2.5.5", "nki": "0.8.0+44686950052.g5b291982", "neuronx-cc": "2.29.16866.0+afdc7c06", "nrtpy": "2.36.8+bc66b3e0", "libnrt": "libnrt.so.2.36.8.0"}
+==============================================================================
+
+output allocated in nl.hbm
+   nki.simulate : ok, row 0 = [0.0, 1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0]
+   compile trn2 : RuntimeError: note: <unknown>:0: error: 'nisa.func' op BIR entry argument #1 must be a shared_hbm memref
+
+kernel returns an SBUF tile
+   nki.simulate : ok, row 0 = [0.0, 1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0]
+   compile trn2 : RuntimeError: note: <unknown>:0: error: 'nisa.func' op function argument #1 must be an hbm or shared_hbm memref
+
+overlapping in-place tensor_copy (shift right by one)
+   nki.simulate : ok, row 0 = [0.0, 0.0, 1.0, 2.0, 3.0, 4.0, 5.0, 6.0]
+   compile trn2 : NCCError: (TensorCopy: I-1)Source Kernel "__main__.overlapping_copy"File "/tmp/r/run.py",line 44 [INTERNAL_ERROR] [NCC_IBVF029] Invalid in-place write at I-1: _mem_0 and _mem_0 overlap in memory, and read is not guaranteed to complete before write at overlapping locatio
+
+single SBUF tile larger than a partition (234 KiB)
+   nki.simulate : ok, row 0 = [1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0]
+   compile trn2 : NCCError: [INTERNAL_ERROR] [NCC_INLA001] Unhandled exception with message: Allocated memory out of bound {_mem_0}@SB<0,0>(128x240000)#Internal DebugInfo: <_mem_0||[128, 60000]> - Please open a support ticket at https://github.com/aws-neuron/aws-neuron-sdk/issues/new. Yo
+
+one instruction's operands larger than a partition
+   nki.simulate : ok, row 0 = [2.0, 2.0, 2.0, 2.0, 2.0, 2.0, 2.0, 2.0]
+   compile trn2 : NCCError: (TensorScalarPtr: I-1)Source Kernel "__main__.instruction_over_capacity"File "/tmp/r/run.py",line 64 [INTERNAL_ERROR] [NCC_IBIR229] State buffer allocation failed: total size of tensors that need to be allocated in state buffer to execute I-1 exceeds state buf
+
+tensor_tensor maximum on the GpSimd engine
+   nki.simulate : ok, row 0 = [0.0, 1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0]
+   compile trn2 : RuntimeError: note: /tmp/r/run.py:75:5: error: 'nisa.tensor_tensor_arith' op cannot run on engine gpsimd: a float TensorTensor 'max' has no GpSimd datapath; only add, subtract and multiply are supported there
+
+VERDICT: REPRODUCED -- 6 of 6 kernels pass nki.simulate and are rejected by the compiler
